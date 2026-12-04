@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>音声入力テスト | Kotaro</title>
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 1.5em 1em 3em; background: #fdf6ec; color: #333; }
+  h1 { font-size: 1.4em; text-align: center; }
+  #status { text-align: center; color: #888; min-height: 1.5em; margin: 0.5em 0 1em; }
+  #micBtn {
+    display: block; margin: 0 auto 1em; width: 110px; height: 110px; border-radius: 50%;
+    border: none; background: #e74c3c; color: #fff; font-size: 2.4em; cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,.2);
+  }
+  #micBtn.recording { background: #c0392b; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%{transform:scale(1)} 50%{transform:scale(1.07)} 100%{transform:scale(1)} }
+  #result {
+    background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1em;
+    min-height: 8em; white-space: pre-wrap; word-break: break-all; font-size: 1.05em; line-height: 1.7;
+  }
+  #interim { color: #999; }
+  .row { display: flex; gap: 0.6em; margin-top: 1em; }
+  .row button {
+    flex: 1; padding: 0.8em; font-size: 1em; border-radius: 8px; border: 1px solid #ccc;
+    background: #fff; cursor: pointer;
+  }
+  .note { text-align: center; color: #999; font-size: 0.85em; margin-top: 1.5em; }
+</style>
+</head>
+<body>
+  <h1>🎤 音声入力テスト</h1>
+  <p id="status">ボタンを押して話してください</p>
+  <button id="micBtn" aria-label="音声入力を開始・停止">🎤</button>
+  <div id="result"><span id="final"></span><span id="interim"></span></div>
+  <div class="row">
+    <button id="copyBtn">📋 コピー</button>
+    <button id="clearBtn">🗑 クリア</button>
+  </div>
+  <p class="note">Web Speech API のテストページ（GitHub Pagesで公開）</p>
+
+<script>
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const statusEl = document.getElementById('status');
+  const micBtn = document.getElementById('micBtn');
+  const finalEl = document.getElementById('final');
+  const interimEl = document.getElementById('interim');
+
+  if (!SpeechRecognition) {
+    statusEl.textContent = 'このブラウザは音声認識に対応していません。Chromeで開いてください。';
+    micBtn.disabled = true;
+  } else {
+    const recog = new SpeechRecognition();
+    recog.lang = 'ja-JP';
+    recog.interimResults = true;
+    recog.continuous = true;
+    let recording = false;
+
+    recog.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const text = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalEl.textContent += text + '\n';
+        } else {
+          interim += text;
+        }
+      }
+      interimEl.textContent = interim;
+    };
+    recog.onend = () => {
+      if (recording) { recog.start(); } // 連続入力のため自動再開
+    };
+    recog.onerror = (e) => {
+      if (e.error === 'not-allowed') {
+        statusEl.textContent = 'マイクの使用が許可されていません。ブラウザの設定を確認してください。';
+        recording = false;
+        micBtn.classList.remove('recording');
+      }
+    };
+
+    micBtn.addEventListener('click', () => {
+      if (recording) {
+        recording = false;
+        recog.stop();
+        micBtn.classList.remove('recording');
+        statusEl.textContent = 'ボタンを押して話してください';
+        interimEl.textContent = '';
+      } else {
+        recording = true;
+        recog.start();
+        micBtn.classList.add('recording');
+        statusEl.textContent = '聞き取り中… もう一度押すと止まります';
+      }
+    });
+  }
+
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    const text = finalEl.textContent.trim();
+    if (!text) { statusEl.textContent = 'コピーする文字がありません'; return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      statusEl.textContent = 'コピーしました ✅';
+    } catch {
+      statusEl.textContent = 'コピーに失敗しました';
+    }
+  });
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    finalEl.textContent = '';
+    interimEl.textContent = '';
+    statusEl.textContent = 'クリアしました';
+  });
+</script>
+</body>
+</html>
